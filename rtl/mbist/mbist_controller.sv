@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // OpenDFT-V: vendor-neutral SRAM MBIST reference controller.
-// One-cycle synchronous-read SRAM interface; see docs/mvp-spec.md.
+// Six-element March C- implementation.
+// One-cycle synchronous-read SRAM interface.
+
 module mbist_controller #(
     parameter int unsigned ADDR_WIDTH = 4,
     parameter int unsigned DATA_WIDTH = 32
@@ -23,6 +25,9 @@ module mbist_controller #(
     output logic [DATA_WIDTH-1:0]    mem_wdata,
     input  logic [DATA_WIDTH-1:0]    mem_rdata
 );
+    timeunit 1ns;
+    timeprecision 1ps;
+
     localparam logic [7:0] REG_CONTROL  = 8'h00;
     localparam logic [7:0] REG_STATUS   = 8'h04;
     localparam logic [7:0] REG_FAILADR  = 8'h08;
@@ -30,37 +35,77 @@ module mbist_controller #(
     localparam logic [7:0] REG_OBSERVED = 8'h10;
     localparam logic [7:0] REG_CONFIG   = 8'h14;
 
-    typedef enum logic [1:0] {ST_IDLE, ST_ISSUE, ST_CHECK, ST_DONE} state_t;
+    typedef enum logic [1:0] {
+        ST_IDLE,
+        ST_ISSUE,
+        ST_CHECK,
+        ST_DONE
+    } state_t;
+
     state_t state_q;
 
-    logic [2:0] phase_q; // 0..7: expanded directional March C- elements
-    logic       op_q;    // 0 or 1 within an element
+    // Six March C- elements, numbered 0 through 5.
+    logic [2:0] phase_q;
+
+    // For M1-M4: op 0 = read, op 1 = write.
+    // For M0 and M5: op 0 is the only operation.
+    logic op_q;
+
     logic [ADDR_WIDTH-1:0] addr_q;
 
-    logic busy_q, done_q, fail_q, aborted_q;
+    logic busy_q;
+    logic done_q;
+    logic fail_q;
+    logic aborted_q;
+
     logic [ADDR_WIDTH-1:0] fail_addr_q;
-    logic [DATA_WIDTH-1:0] expected_q, observed_q;
+    logic [DATA_WIDTH-1:0] expected_q;
+    logic [DATA_WIDTH-1:0] observed_q;
+
     logic is_read;
-    logic [DATA_WIDTH-1:0] pattern;
+    logic [DATA_WIDTH-1:0] write_pattern;
+    logic expected_pattern;
     logic phase_descending;
     logic phase_last_op;
 
-    // March C- sequence, expanded into directional phases:
-    // 0: up   (w0)       1: down (w0)
-    // 2: up   (r0,w1)    3: up   (r1,w0)
-    // 4: down (r0,w1)    5: down (r1,w0)
-    // 6: up   (r0)       7: down (r0)
+    // March C-:
+    //
+    // M0: ↑ (w0)
+    // M1: ↑ (r0, w1)
+    // M2: ↑ (r1, w0)
+    // M3: ↓ (r0, w1)
+    // M4: ↓ (r1, w0)
+    // M5: ↑ (r0)
+    //
+    // Each read is followed by its corresponding write where applicable.
+
     always_comb begin
-        is_read = (phase_q >= 3'd2) && (phase_q <= 3'd7) && (op_q == 1'b0);
-        case (phase_q)
-            3'd2, 3'd4: pattern = '1; // write-one operation
-            default:    pattern = '0; // write-zero operation or read-only phase
-        endcase
-        phase_descending = (phase_q == 3'd1) || (phase_q == 3'd4) ||
-                           (phase_q == 3'd5) || (phase_q == 3'd7);
-        phase_last_op = ((phase_q == 3'd0) || (phase_q == 3'd1) ||
-                         (phase_q == 3'd6) || (phase_q == 3'd7)) ?
-                        (op_q == 1'b0) : (op_q == 1'b1);
+        is_read = 1'b0;
+
+        if ((phase_q >= 3'd1) && (phase_q <= 3'd4) && (op_q == 1'b0))
+            is_read = 1'b1;
+        else if (phase_q == 3'd5)
+            is_read = 1'b1;
+
+        // M1 and M3 write ones. M0, M2, and M4 write zeros.
+        if ((phase_q == 3'd1) || (phase_q == 3'd3))
+            write_pattern = {DATA_WIDTH{1'b1}};
+        else
+            write_pattern = {DATA_WIDTH{1'b0}};
+
+        // Expected read data:
+        // M1 and M3 read zero; M2 and M4 read one; M5 reads zero.
+        if ((phase_q == 3'd2) || (phase_q == 3'd4))
+            expected_pattern = 1'b1;
+        else
+            expected_pattern = 1'b0;
+
+        phase_descending = (phase_q == 3'd3) || (phase_q == 3'd4);
+
+        // M0 and M5 have one operation; M1-M4 have two.
+        phase_last_op = (phase_q == 3'd0) ||
+                        (phase_q == 3'd5) ||
+                        (op_q == 1'b1);
     end
 
     // SRAM command is asserted for the ISSUE cycle only.
@@ -68,7 +113,8 @@ module mbist_controller #(
         mem_req   = 1'b0;
         mem_we    = 1'b0;
         mem_addr  = addr_q;
-        mem_wdata = pattern;
+        mem_wdata = write_pattern;
+
         if (state_q == ST_ISSUE) begin
             mem_req = 1'b1;
             mem_we  = !is_read;
@@ -77,8 +123,10 @@ module mbist_controller #(
 
     assign reg_ready = 1'b1;
 
+    // Software-visible status and diagnostic registers.
     always_comb begin
         reg_rdata = 32'h0;
+
         unique case (reg_addr)
             REG_STATUS: begin
                 reg_rdata[0] = busy_q;
@@ -86,43 +134,65 @@ module mbist_controller #(
                 reg_rdata[2] = fail_q;
                 reg_rdata[3] = aborted_q;
             end
-            REG_FAILADR:  reg_rdata = {{(32-ADDR_WIDTH){1'b0}}, fail_addr_q};
-            REG_EXPECTED: reg_rdata = expected_q;
-            REG_OBSERVED: reg_rdata = observed_q;
+
+            REG_FAILADR:
+                reg_rdata = {{(32-ADDR_WIDTH){1'b0}}, fail_addr_q};
+
+            REG_EXPECTED:
+                reg_rdata = expected_q;
+
+            REG_OBSERVED:
+                reg_rdata = observed_q;
+
             REG_CONFIG: begin
                 reg_rdata[7:0]   = ADDR_WIDTH[7:0];
                 reg_rdata[15:8]  = DATA_WIDTH[7:0];
-                reg_rdata[31:16] = 16'h4d42; // ASCII "MB"
+                reg_rdata[31:16] = 16'h4d42; // "MB"
             end
-            default: reg_rdata = 32'h0;
+
+            default:
+                reg_rdata = 32'h0;
         endcase
     end
 
-    // Advance to the next operation/address/element after a successful
-    // write or read. Called only from the sequential process.
+    // Advance after a successful memory operation.
     task automatic advance_sequence;
         begin
             if (!phase_last_op) begin
-                op_q <= 1'b1;
+                // Complete the second operation at the same address.
+                op_q    <= 1'b1;
                 state_q <= ST_ISSUE;
             end else begin
                 op_q <= 1'b0;
-                if ((!phase_descending && (addr_q == {ADDR_WIDTH{1'b1}})) ||
-                    ( phase_descending && (addr_q == '0))) begin
-                    if (phase_q == 3'd7) begin
+
+                // End of the current address traversal?
+                if ((!phase_descending &&
+                     (addr_q == {ADDR_WIDTH{1'b1}})) ||
+                    (phase_descending && (addr_q == '0))) begin
+
+                    if (phase_q == 3'd5) begin
+                        // M5 is the final March element.
                         state_q <= ST_DONE;
-                        busy_q <= 1'b0;
-                        done_q <= 1'b1;
+                        busy_q  <= 1'b0;
+                        done_q  <= 1'b1;
                     end else begin
                         phase_q <= phase_q + 3'd1;
-                        case (phase_q + 3'd1)
-                            3'd1, 3'd4, 3'd5, 3'd7: addr_q <= {ADDR_WIDTH{1'b1}};
-                            default:                addr_q <= '0;
-                        endcase
+
+                        // M3 and M4 start at the highest address.
+                        if ((phase_q == 3'd2) ||
+                            (phase_q == 3'd3))
+                            addr_q <= {ADDR_WIDTH{1'b1}};
+                        else
+                            addr_q <= '0;
+
                         state_q <= ST_ISSUE;
                     end
                 end else begin
-                    addr_q <= phase_descending ? (addr_q - 1'b1) : (addr_q + 1'b1);
+                    if (phase_descending)
+                        addr_q <= addr_q - 1'b1;
+                    else
+                        addr_q <= addr_q + 1'b1;
+
                     state_q <= ST_ISSUE;
                 end
             end
@@ -131,18 +201,21 @@ module mbist_controller #(
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            state_q      <= ST_IDLE;
-            phase_q      <= '0;
-            op_q         <= 1'b0;
-            addr_q       <= '0;
-            busy_q       <= 1'b0;
-            done_q       <= 1'b0;
-            fail_q       <= 1'b0;
-            aborted_q    <= 1'b0;
-            fail_addr_q  <= '0;
-            expected_q   <= '0;
-            observed_q   <= '0;
+            state_q     <= ST_IDLE;
+            phase_q     <= '0;
+            op_q        <= 1'b0;
+            addr_q      <= '0;
+
+            busy_q      <= 1'b0;
+            done_q      <= 1'b0;
+            fail_q      <= 1'b0;
+            aborted_q   <= 1'b0;
+
+            fail_addr_q <= '0;
+            expected_q  <= '0;
+            observed_q  <= '0;
         end else begin
+
             // Register writes. START and ABORT are write-one pulses.
             if (reg_valid && reg_write) begin
                 if (reg_addr == REG_CONTROL) begin
@@ -155,10 +228,12 @@ module mbist_controller #(
                         phase_q     <= 3'd0;
                         op_q        <= 1'b0;
                         addr_q      <= '0;
+
                         busy_q      <= 1'b1;
                         done_q      <= 1'b0;
                         fail_q      <= 1'b0;
                         aborted_q   <= 1'b0;
+
                         fail_addr_q <= '0;
                         expected_q  <= '0;
                         observed_q  <= '0;
@@ -170,38 +245,53 @@ module mbist_controller #(
                 end
             end
 
-            if (!(reg_valid && reg_write && (reg_addr == REG_CONTROL) &&
+            // Suppress normal FSM processing during an abort.
+            if (!(reg_valid && reg_write &&
+                  (reg_addr == REG_CONTROL) &&
                   reg_wdata[1] && busy_q)) begin
-            case (state_q)
-                ST_IDLE: begin
-                    // Wait for software START.
-                end
-                ST_ISSUE: begin
-                    if (is_read)
-                        state_q <= ST_CHECK;
-                    else
-                        advance_sequence();
-                end
-                ST_CHECK: begin
-                    if (mem_rdata != ((phase_q == 3'd3 || phase_q == 3'd5) ?
-                                      {DATA_WIDTH{1'b1}} : {DATA_WIDTH{1'b0}})) begin
-                        fail_q      <= 1'b1;
-                        busy_q      <= 1'b0;
-                        state_q     <= ST_DONE;
-                        fail_addr_q <= addr_q;
-                        expected_q  <= (phase_q == 3'd3 || phase_q == 3'd5) ?
-                                       {DATA_WIDTH{1'b1}} : {DATA_WIDTH{1'b0}};
-                        observed_q  <= mem_rdata;
-                    end else begin
-                        advance_sequence();
+
+                case (state_q)
+
+                    ST_IDLE: begin
+                        // Wait for software START.
                     end
-                end
-                ST_DONE: begin
-                    // DONE/FAIL remain latched until a new START or W1C.
-                end
-                default: state_q <= ST_IDLE;
-            endcase
+
+                    ST_ISSUE: begin
+                        if (is_read)
+                            state_q <= ST_CHECK;
+                        else
+                            advance_sequence();
+                    end
+
+                    ST_CHECK: begin
+                        if (mem_rdata !=
+                            (expected_pattern
+                                ? {DATA_WIDTH{1'b1}}
+                                : {DATA_WIDTH{1'b0}})) begin
+
+                            fail_q      <= 1'b1;
+                            busy_q      <= 1'b0;
+                            state_q     <= ST_DONE;
+
+                            fail_addr_q <= addr_q;
+                            expected_q  <= expected_pattern
+                                           ? {DATA_WIDTH{1'b1}}
+                                           : {DATA_WIDTH{1'b0}};
+                            observed_q  <= mem_rdata;
+                        end else begin
+                            advance_sequence();
+                        end
+                    end
+
+                    ST_DONE: begin
+                        // DONE/FAIL remain latched until a new START or W1C.
+                    end
+
+                    default: state_q <= ST_IDLE;
+
+                endcase
             end
         end
     end
+
 endmodule
