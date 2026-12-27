@@ -22,12 +22,12 @@ GATE_TB := ../tb/gate_level/mbist_gate_tb.sv
 all: test
 
 test:
-	$(VERILATOR) --binary --timing --top-module mbist_tb -Wall -Wno-fatal \\
+	$(VERILATOR) --binary --timing --top-module mbist_tb -Wall -Wno-fatal \
 		--Mdir $(BUILD_DIR) $(RTL) $(TB)
 	./$(BUILD_DIR)/Vmbist_tb
 
 integration-test:
-	$(VERILATOR) --binary --timing --top-module mbist_top_tb -Wall -Wno-fatal \\
+	$(VERILATOR) --binary --timing --top-module mbist_top_tb -Wall -Wno-fatal \
 		--Mdir $(INTEGRATION_BUILD_DIR) $(TOP_RTL) $(INTEGRATION_TB)
 	./$(INTEGRATION_BUILD_DIR)/Vmbist_top_tb
 
