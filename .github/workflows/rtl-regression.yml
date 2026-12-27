@@ -1,0 +1,58 @@
+name: RTL Regression
+
+on:
+  push:
+    branches:
+      - master
+      - feature/**
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rtl-regression:
+    name: Verilator RTL Tests
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Verilator build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git autoconf flex bison help2man \
+            perl python3 make g++ ccache \
+            libgoogle-perftools-dev numactl perl-doc \
+            libfl2 libfl-dev zlib1g zlib1g-dev
+
+      - name: Build Verilator 5.054
+        run: |
+          git clone --depth 1 --branch v5.054 \
+            https://github.com/verilator/verilator.git verilator-src
+          cd verilator-src
+          autoconf
+          ./configure
+          make -j"$(nproc)"
+          sudo make install
+
+      - name: Verify tool versions
+        run: |
+          verilator --version
+          g++ --version
+          make --version
+
+      - name: Run controller regression
+        run: make -C sim test
+
+      - name: Run integration regression
+        run: make -C sim integration-test
+
+      - name: Clean generated files
+        if: always()
+        run: make -C sim clean
