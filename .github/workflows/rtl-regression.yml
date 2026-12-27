@@ -28,8 +28,8 @@ jobs:
           sudo apt-get install -y \
             git autoconf flex bison help2man \
             perl python3 make g++ ccache \
-            libgoogle-perftools-dev numactl perl-doc \
-            libfl2 libfl-dev zlib1g zlib1g-dev
+            libgoogle-perftools-dev libjemalloc-dev numactl perl-doc \
+            libfl2 libfl-dev zlib1g zlib1g-dev liblz4-dev
 
       - name: Build Verilator 5.054
         run: |
@@ -44,6 +44,7 @@ jobs:
       - name: Verify tool versions
         run: |
           verilator --version
+          test "$(verilator --version | awk '{print $2}')" = "5.054"
           g++ --version
           make --version
 
