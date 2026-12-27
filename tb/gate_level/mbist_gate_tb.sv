@@ -186,6 +186,118 @@ module mbist_gate_tb;
             $fatal(1, "wrong OBSERVED value: %08x", value);
 
         $display("PASS: synthesized controller detected stuck-at fault at address 3");
+
+        // Test 3: detect a slow-to-rise transition fault.
+        fault_enable = 1'b0;
+        transition_fault_enable = 1'b1;
+        transition_fault_addr = 'd3;
+        transition_fault_mask = 32'h1;
+        transition_fault_direction = 1'b0;
+
+        write_reg(8'h04, 32'h4);
+        write_reg(8'h00, 32'h1);
+        wait_for_completion(status);
+
+        if (!status[2] || status[1] || status[0])
+            $fatal(1, "slow-to-rise fault not detected: STATUS=%08x",
+                   status);
+
+        read_reg(8'h08, value);
+        if (value != 3)
+            $fatal(1, "wrong slow-to-rise FAIL_ADDR: %08x", value);
+
+        read_reg(8'h0c, value);
+        if (value != 32'hffff_ffff)
+            $fatal(1, "wrong slow-to-rise EXPECTED: %08x", value);
+
+        read_reg(8'h10, value);
+        if (value != 32'hffff_fffe)
+            $fatal(1, "wrong slow-to-rise OBSERVED: %08x", value);
+
+        $display("PASS: synthesized controller detected slow-to-rise fault");
+
+        // Test 4: detect a slow-to-fall transition fault.
+        transition_fault_direction = 1'b1;
+
+        write_reg(8'h04, 32'h4);
+        write_reg(8'h00, 32'h1);
+        wait_for_completion(status);
+
+        if (!status[2] || status[1] || status[0])
+            $fatal(1, "slow-to-fall fault not detected: STATUS=%08x",
+                   status);
+
+        read_reg(8'h08, value);
+        if (value != 3)
+            $fatal(1, "wrong slow-to-fall FAIL_ADDR: %08x", value);
+
+        read_reg(8'h0c, value);
+        if (value != 0)
+            $fatal(1, "wrong slow-to-fall EXPECTED: %08x", value);
+
+        read_reg(8'h10, value);
+        if (value != 1)
+            $fatal(1, "wrong slow-to-fall OBSERVED: %08x", value);
+
+        $display("PASS: synthesized controller detected slow-to-fall fault");
+
+        // Test 5: abort an active MBIST run.
+        fault_enable = 1'b0;
+        transition_fault_enable = 1'b0;
+
+        write_reg(8'h00, 32'h1);
+
+        if (mem_req !== 1'b1)
+            $fatal(1, "MBIST did not enter active memory-request state");
+
+        write_reg(8'h00, 32'h2);
+        read_reg(8'h04, status);
+
+        if (!status[3] || status[0] || status[1] || status[2])
+            $fatal(1, "abort status incorrect: STATUS=%08x", status);
+
+        if (mem_req !== 1'b0)
+            $fatal(1, "memory request remained active after abort");
+
+        $display("PASS: synthesized controller aborted an active MBIST run");
+
+        // Clear ABORTED before the reset test.
+        write_reg(8'h04, 32'h8);
+
+        // Test 6: asynchronous reset during an active MBIST run.
+        write_reg(8'h00, 32'h1);
+
+        if (mem_req !== 1'b1)
+            $fatal(1, "MBIST did not start before asynchronous reset");
+
+        #1 rst_n = 1'b0;
+        #1;
+
+        if (mem_req !== 1'b0)
+            $fatal(1, "memory request remained active after reset");
+
+        read_reg(8'h04, status);
+
+        if (status[3:0] !== 4'b0000)
+            $fatal(1, "status not cleared by asynchronous reset: %08x",
+                   status);
+
+        read_reg(8'h08, value);
+        if (value != 0)
+            $fatal(1, "FAIL_ADDR not cleared by reset: %08x", value);
+
+        read_reg(8'h0c, value);
+        if (value != 0)
+            $fatal(1, "EXPECTED not cleared by reset: %08x", value);
+
+        read_reg(8'h10, value);
+        if (value != 0)
+            $fatal(1, "OBSERVED not cleared by reset: %08x", value);
+
+        repeat (2) @(negedge clk);
+        rst_n = 1'b1;
+
+        $display("PASS: synthesized controller asynchronously reset during MBIST");
         $display("ALL GATE-LEVEL INTEGRATION TESTS PASSED");
 
         $finish;
