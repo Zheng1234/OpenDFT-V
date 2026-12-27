@@ -7,3 +7,6 @@ __pycache__/
 # Generated Surelog/UHDM and Verilator integration output
 /slpp_all/
 /sim/build-integration/
+
+# Generated synthesis and gate-level simulation output
+/synth/build/

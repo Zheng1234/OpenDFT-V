@@ -44,9 +44,16 @@ The current regression covers:
 - Asynchronous reset during an active test.
 - Integrated top-level clean execution and stuck-at fault detection.
 
-Both simulation testbenches have passed clean builds with Verilator 5.054. The integrated hierarchy has also passed technology-independent Yosys synthesis and design checks.
+The controller-level and integrated RTL regressions pass with Verilator 5.054. The integrated hierarchy has also passed technology-independent Yosys synthesis and design checks.
 
-Generic synthesis cell counts are not mapped standard-cell area, physical SRAM implementation metrics, or PPA results.
+An initial synthesized-controller functional validation is implemented:
+
+- The MBIST controller is synthesized by Yosys into a generic synthesized logic netlist.
+- Verilator compiles and simulates the generated netlist with the behavioral SRAM model.
+- The synthesized controller completes a clean March C- test.
+- The synthesized controller detects an injected stuck-at fault at address 3.
+
+This validates functional behavior of the generic synthesized controller. It does not constitute standard-cell mapping, SDF timing simulation, physical SRAM validation, or silicon defect-coverage measurement. Generic synthesis cell counts are not mapped standard-cell area or PPA results.
 
 ## Build and run
 
@@ -55,17 +62,22 @@ Requirements:
 - Verilator (tested with 5.054)
 - GNU Make
 - A C++ compiler
+- Yosys with the Surelog/UHDM `read_sv` plugin (tested with a custom Yosys 0.71+ build)
 
-Run the controller-level regression with `make -C sim test`.
+The synthesis script defaults to the locally built Yosys executable and UHDM plugin under `~/tools/uhdm2rtlil`. Set `YOSYS` and `UHDM_PLUGIN` environment variables to use different installation paths.
 
-Run the integrated top-level regression with `make -C sim integration-test`.
+Run the controller-level RTL regression with `make -C sim test`.
 
-Remove generated simulation build directories with `make -C sim clean`.
+Run the integrated top-level RTL regression with `make -C sim integration-test`.
+
+Run generic synthesis and synthesized-controller functional validation with `make -C sim gate-level-test`.
+
+Remove generated simulation and synthesis build directories with `make -C sim clean`.
 
 ## Planned development stages
 
 1. **RTL functional validation** — MBIST, test-control interfaces, and behavioral fault injection.
-2. **Gate-level validation** — synthesized netlists and verification of inserted DFT logic.
+2. **Gate-level validation** — extend generic synthesized-netlist functional checks; add technology-mapped netlists and verification where suitable libraries are available.
 3. **Timing-aware validation** — SDF-annotated simulation and timing-sensitive functional checks.
 4. **Software integration** — reusable C++ and Python test-control and reporting interfaces.
 5. **Virtual-platform integration** — software-driven validation through virtual hardware models.
