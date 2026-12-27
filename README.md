@@ -44,9 +44,21 @@ The current regression covers:
 - Asynchronous reset during an active test.
 - Integrated top-level clean execution and stuck-at fault detection.
 
-Both simulation testbenches have passed clean builds with Verilator 5.054. The integrated hierarchy has also passed technology-independent Yosys synthesis and design checks.
+The controller-level and integrated RTL regressions pass with Verilator 5.054. The integrated hierarchy has also passed technology-independent Yosys synthesis and design checks.
 
-Generic synthesis cell counts are not mapped standard-cell area, physical SRAM implementation metrics, or PPA results.
+Synthesized-controller functional validation is implemented:
+
+- Yosys synthesizes the MBIST controller into a generic logic netlist.
+- Verilator compiles and simulates the generated netlist with the behavioral SRAM model.
+- The synthesized controller completes a clean March C- test.
+- Stuck-at fault detection is verified with failure diagnostics.
+- Slow-to-rise and slow-to-fall blocked-transition faults are detected with failure diagnostics.
+- ABORT behavior is verified during an active MBIST run.
+- Asynchronous reset is verified during an active MBIST run, including status and diagnostic-register clearing.
+
+The gate-level integration regression passes all six scenarios with Verilator 5.054.
+
+This validates functional behavior of the generic synthesized controller. It does not constitute standard-cell mapping, SDF timing simulation, physical SRAM validation, or silicon defect-coverage measurement. Generic synthesis cell counts are not mapped standard-cell area or PPA results.
 
 ## Build and run
 
@@ -55,17 +67,69 @@ Requirements:
 - Verilator (tested with 5.054)
 - GNU Make
 - A C++ compiler
+- Yosys with the Surelog/UHDM `read_sv` plugin (tested with a custom Yosys 0.71+ build)
 
-Run the controller-level regression with `make -C sim test`.
+The synthesis script defaults to the locally built Yosys executable and UHDM plugin under `~/tools/uhdm2rtlil`. Set `YOSYS` and `UHDM_PLUGIN` environment variables to use different installation paths.
 
-Run the integrated top-level regression with `make -C sim integration-test`.
+Run the controller-level RTL regression with `make -C sim test`.
 
-Remove generated simulation build directories with `make -C sim clean`.
+Run the integrated top-level RTL regression with `make -C sim integration-test`.
+
+Run generic synthesis and synthesized-controller functional validation with `make -C sim gate-level-test`.
+
+Remove generated simulation and synthesis build directories with `make -C sim clean`.
+
+## Synthesized-controller validation
+
+The synthesized-controller validation flow uses Yosys and Verilator:
+
+For the tested toolchain versions, setup instructions, detailed regression procedure, and validation limitations, see [Synthesized MBIST Controller Validation](docs/gate-level-validation.md).
+
+1. The Surelog/UHDM `read_sv` frontend imports the SystemVerilog MBIST controller.
+2. Yosys synthesizes the `mbist_controller` top module into a generic logic netlist.
+3. Yosys runs design consistency checks and writes the generated Verilog netlist to `synth/build/mbist_controller_gate.v`.
+4. Verilator compiles the generated netlist together with the behavioral SRAM model and the gate-level integration testbench.
+5. The simulation exercises normal March C- execution, fault detection, abort, and asynchronous reset.
+
+Run the complete flow from the repository root:
+
+```bash
+make -C sim synth
+make -C sim gate-level-test
+```
+
+The synthesis script defaults to:
+
+- Yosys: `~/tools/uhdm2rtlil/out/current/bin/yosys`
+- Surelog/UHDM plugin: `~/tools/uhdm2rtlil/build/uhdm2rtlil.so`
+
+To use another installation, override the paths:
+
+```bash
+YOSYS=/path/to/yosys \
+UHDM_PLUGIN=/path/to/uhdm2rtlil.so \
+make -C sim gate-level-test
+```
+
+The gate-level regression checks six scenarios:
+
+| Test | Expected result |
+|---|---|
+| Clean March C- execution | Completion without failure |
+| Stuck-at fault | Detection with failure diagnostics |
+| Slow-to-rise fault | Detection with failure diagnostics |
+| Slow-to-fall fault | Detection with failure diagnostics |
+| Active-run abort | ABORTED status and memory request deassertion |
+| Asynchronous reset | Status and diagnostic registers cleared |
+
+Generated netlists and simulation build products are placed under `synth/build/` and are excluded from version control. Use `make -C sim clean` to remove generated build artifacts.
+
+**Validation scope:** The generated netlist uses generic synthesis cells rather than a target standard-cell library. The SRAM remains a behavioral model. This flow verifies functional behavior of the synthesized controller; it does not perform technology mapping, SDF timing simulation, physical SRAM characterization, or silicon validation.
 
 ## Planned development stages
 
 1. **RTL functional validation** — MBIST, test-control interfaces, and behavioral fault injection.
-2. **Gate-level validation** — synthesized netlists and verification of inserted DFT logic.
+2. **Gate-level validation** — extend generic synthesized-netlist functional checks; add technology-mapped netlists and verification where suitable libraries are available.
 3. **Timing-aware validation** — SDF-annotated simulation and timing-sensitive functional checks.
 4. **Software integration** — reusable C++ and Python test-control and reporting interfaces.
 5. **Virtual-platform integration** — software-driven validation through virtual hardware models.
