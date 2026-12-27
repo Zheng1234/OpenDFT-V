@@ -83,6 +83,8 @@ Remove generated simulation and synthesis build directories with `make -C sim cl
 
 The synthesized-controller validation flow uses Yosys and Verilator:
 
+For the tested toolchain versions, setup instructions, detailed regression procedure, and validation limitations, see [Synthesized MBIST Controller Validation](docs/gate-level-validation.md).
+
 1. The Surelog/UHDM `read_sv` frontend imports the SystemVerilog MBIST controller.
 2. Yosys synthesizes the `mbist_controller` top module into a generic logic netlist.
 3. Yosys runs design consistency checks and writes the generated Verilog netlist to `synth/build/mbist_controller_gate.v`.
