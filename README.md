@@ -27,6 +27,7 @@ The current MVP contains:
 - Integrated `mbist_top` wrapper and top-level integration testbench.
 - Verilator simulation and regression Makefile.
 - Successful technology-independent synthesis using Yosys with the Surelog/UHDM SystemVerilog frontend.
+- Initial SKY130HD standard-cell implementation of the MBIST controller, including placement, clock-tree synthesis, detailed routing, and extracted-parasitic setup/hold analysis.
 
 The default configuration uses a 32-bit data width and a 4-bit address width (16 words). March C- performs 160 memory transactions in this configuration.
 
@@ -58,7 +59,7 @@ Synthesized-controller functional validation is implemented:
 
 The gate-level integration regression passes all six scenarios with Verilator 5.054.
 
-This validates functional behavior of the generic synthesized controller. It does not constitute standard-cell mapping, SDF timing simulation, physical SRAM validation, or silicon defect-coverage measurement. Generic synthesis cell counts are not mapped standard-cell area or PPA results.
+This validates functional behavior of the generic synthesized controller. It is distinct from the SKY130HD physical implementation described below. Neither flow establishes SDF timing simulation, physical SRAM validation, or silicon defect-coverage measurement. Generic synthesis cell counts are not mapped standard-cell area or PPA results.
 
 ## Build and run
 
@@ -126,10 +127,26 @@ Generated netlists and simulation build products are placed under `synth/build/`
 
 **Validation scope:** The generated netlist uses generic synthesis cells rather than a target standard-cell library. The SRAM remains a behavioral model. This flow verifies functional behavior of the synthesized controller; it does not perform technology mapping, SDF timing simulation, physical SRAM characterization, or silicon validation.
 
+## SKY130HD physical implementation
+
+An exploratory OpenROAD flow maps the MBIST controller to SKY130HD standard cells and completes floorplanning, placement, clock-tree synthesis, detailed routing, and extracted-parasitic timing analysis.
+
+Under the documented exploratory TT, 1.8 V, 25 °C timing constraints, the final extracted analysis reports:
+
+- Setup WNS: +3.599 ns; setup TNS: 0 ns.
+- Hold WNS: +0.0625 ns; hold TNS: 0 ns.
+- Setup and hold violating endpoints: zero.
+- OpenROAD detailed-router DRC violations: zero (not foundry signoff DRC).
+- Standard-cell area: approximately 5,625.4 µm².
+
+These are single-corner experimental results, not production timing or physical signoff. The merged GDS generation step remains incomplete. The SRAM is still behavioral and is not part of the physical implementation.
+
+See [SKY130HD Physical Implementation and Timing Analysis](docs/sky130-physical-flow.md) for the configuration, commands, results, and limitations.
+
 ## Planned development stages
 
 1. **RTL functional validation** — MBIST, test-control interfaces, and behavioral fault injection.
-2. **Gate-level validation** — extend generic synthesized-netlist functional checks; add technology-mapped netlists and verification where suitable libraries are available.
+2. **Gate-level and technology-mapped validation** — generic synthesized-netlist functional checks and initial SKY130HD physical implementation; extend technology-mapped functional validation.
 3. **Timing-aware validation** — SDF-annotated simulation and timing-sensitive functional checks.
 4. **Software integration** — reusable C++ and Python test-control and reporting interfaces.
 5. **Virtual-platform integration** — software-driven validation through virtual hardware models.
@@ -145,7 +162,8 @@ These are planned project stages, not claims of completed functionality. Behavio
 - `software/` — Planned Python and C++ test clients.
 - `platform/` — Planned virtual-platform integration.
 - `physical/` — Planned physical test-access adapters.
-- `docs/` — Architecture, interface, and verification specifications.
+- `docs/` — Architecture, interface, verification specifications, and physical-flow documentation.
+- `flow/` — SKY130HD OpenROAD design configuration and timing constraints.
 - `examples/` — Reference examples.
 
 ## License
