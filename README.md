@@ -6,6 +6,8 @@ OpenDFT-V is an independently developed project for validating design-for-test (
 
 The initial milestone is a configurable SRAM Memory Built-In Self-Test (MBIST) reference implementation. The longer-term objective is to develop a reusable validation flow connecting simulation models, virtual platforms, and physical test-access environments.
 
+For a consolidated overview of completed work, validation results, technical limitations, and next milestones, see the [OpenDFT-V Project Status Report](docs/project-status.md).
+
 ## Project principles
 
 - Vendor-neutral architecture and independently authored implementations.
@@ -145,14 +147,14 @@ See [SKY130HD Physical Implementation and Timing Analysis](docs/sky130-physical-
 
 ## Planned development stages
 
-1. **RTL functional validation** — MBIST, test-control interfaces, and behavioral fault injection.
-2. **Gate-level and technology-mapped validation** — generic synthesized-netlist functional checks and initial SKY130HD physical implementation; extend technology-mapped functional validation.
-3. **Timing-aware validation** — SDF-annotated simulation and timing-sensitive functional checks.
-4. **Software integration** — reusable C++ and Python test-control and reporting interfaces.
-5. **Virtual-platform integration** — software-driven validation through virtual hardware models.
-6. **Hardware correlation** — FPGA prototyping and, where available, comparison with physical test-access results.
+1. **RTL functional validation — completed** — MBIST controller, integration tests, and behavioral fault injection.
+2. **Generic synthesized-netlist validation — completed** — functional checks using Yosys and Verilator.
+3. **SKY130HD physical implementation — initial milestone completed** — standard-cell mapping, placement, CTS, detailed routing, and extracted-parasitic timing analysis.
+4. **Technology-mapped and timing-aware validation — next** — validate the SKY130HD mapped netlist and develop SDF-annotated gate-level simulation with timing-sensitive functional checks.
+5. **Software and virtual-platform integration — planned** — reusable C++/Python test interfaces and software-driven virtual hardware validation.
+6. **Hardware correlation — planned** — FPGA prototyping and comparison with physical test-access results where available.
 
-These are planned project stages, not claims of completed functionality. Behavioral simulation alone does not establish physical silicon defect coverage.
+These stages describe project progress, not claims of silicon signoff. The SKY130HD results are exploratory single-corner results. SDF simulation, physical SRAM validation, and silicon defect-coverage measurement remain future work.
 
 ## Repository layout
 
