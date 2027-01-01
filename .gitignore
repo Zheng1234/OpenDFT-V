@@ -10,3 +10,6 @@ __pycache__/
 
 # Generated synthesis and gate-level simulation output
 /synth/build/
+
+# Generated standalone JTAG Verilator output
+/build-jtag/

@@ -150,7 +150,7 @@ module mbist_top_tb;
         write_reg(8'h00, 32'h1);
         wait_for_completion(status);
 
-        if (!status[2] || status[1] || status[0])
+        if (!status[2] || !status[1] || status[0])
             $fatal(1, "integrated fault run did not report FAIL: STATUS=%08x",
                    status);
 

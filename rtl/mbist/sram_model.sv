@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Behavioral single-port synchronous-read SRAM with optional fault models.
+
 module sram_model #(
     parameter int unsigned ADDR_WIDTH = 4,
     parameter int unsigned DATA_WIDTH = 32

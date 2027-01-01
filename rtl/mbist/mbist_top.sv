@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // OpenDFT-V: integrated MBIST controller and behavioral SRAM reference model.
 
-`timescale 1ns/1ps
-
 module mbist_top #(
     parameter int unsigned ADDR_WIDTH = 4,
     parameter int unsigned DATA_WIDTH = 32
@@ -29,6 +27,8 @@ module mbist_top #(
     input  logic [DATA_WIDTH-1:0] transition_fault_mask,
     input  logic                  transition_fault_direction
 );
+    timeunit 1ns;
+    timeprecision 1ps;
 
     logic                  mem_req;
     logic                  mem_we;

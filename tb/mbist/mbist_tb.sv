@@ -202,7 +202,8 @@ module mbist_tb;
             cycles = cycles + 1;
         end
         if (cycles >= 1000) $fatal(1, "timeout waiting for clean MBIST run");
-        if (!status[1] || status[2]) $fatal(1, "clean SRAM test did not pass: status=%08x", status);
+        if (status[0] || !status[1] || status[2])
+            $fatal(1, "clean SRAM test did not pass: status=%08x", status);
 
         trace_enable = 1'b0;
 
@@ -233,6 +234,8 @@ module mbist_tb;
         end
         if (cycles >= 1000) $fatal(1, "timeout waiting for injected-fault detection");
         if (!status[2]) $fatal(1, "injected stuck-at fault was not detected");
+        if (status[0] || !status[1])
+            $fatal(1, "fault test did not terminate correctly: status=%08x", status);
 
         read_reg(8'h08, value);
         if (value != 3) $fatal(1, "wrong failing address: got %0d expected 3", value);

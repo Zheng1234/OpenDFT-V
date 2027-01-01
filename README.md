@@ -27,6 +27,9 @@ The current MVP contains:
 - First-failure address, expected-data, and observed-data diagnostics.
 - Controller-level self-checking SystemVerilog testbench.
 - Integrated `mbist_top` wrapper and top-level integration testbench.
+- IEEE 1149.1-inspired 16-state JTAG TAP with IDCODE, MBIST, and BYPASS instructions.
+- 42-bit serial USER-register command/response interface and MBIST register bridge.
+- End-to-end JTAG-to-MBIST functional regression, including fault diagnostic readback.
 - Verilator simulation and regression Makefile.
 - Successful technology-independent synthesis using Yosys with the Surelog/UHDM SystemVerilog frontend.
 - Initial SKY130HD standard-cell implementation of the MBIST controller, including placement, clock-tree synthesis, detailed routing, and extracted-parasitic setup/hold analysis.
@@ -46,6 +49,9 @@ The current regression covers:
 - ABORT behavior.
 - Asynchronous reset during an active test.
 - Integrated top-level clean execution and stuck-at fault detection.
+- JTAG TAP reset, IDCODE, BYPASS, instruction selection, and Pause-IR/DR behavior.
+- JTAG bridge register access, invalid/busy command handling, and coordinated reset recovery.
+- End-to-end JTAG-to-MBIST clean execution and fault diagnostic readback.
 
 The controller-level and integrated RTL regressions pass with Verilator 5.054. The integrated hierarchy has also passed technology-independent Yosys synthesis and design checks.
 
@@ -63,6 +69,40 @@ The gate-level integration regression passes all six scenarios with Verilator 5.
 
 This validates functional behavior of the generic synthesized controller. It is distinct from the SKY130HD physical implementation described below. Neither flow establishes SDF timing simulation, physical SRAM validation, or silicon defect-coverage measurement. Generic synthesis cell counts are not mapped standard-cell area or PPA results.
 
+## JTAG and MBIST access
+
+The project includes an IEEE 1149.1-inspired JTAG TAP controller and a USER-register
+bridge to the MBIST register interface.
+
+The implementation provides:
+- A 16-state TAP controller with IDCODE, MBIST, and BYPASS instructions.
+- A fixed 42-bit serial command/response frame.
+- A toggle-based request/acknowledge handshake between the JTAG TCK and MBIST
+  system-clock domains.
+- Register reads and writes, including STATUS write-one-to-clear behavior.
+- End-to-end TAP-to-MBIST functional verification.
+
+The JTAG regression covers TAP reset, IDCODE readback, instruction selection,
+BYPASS, unsupported instructions, Pause-IR/DR paths, MBIST register access,
+invalid and busy commands, coordinated reset recovery, and end-to-end MBIST
+execution with fault diagnostic readback.
+
+Run the JTAG regression:
+
+    make -C sim jtag-test
+
+**Implementation scope and limitations:**
+- The default IDCODE is a placeholder parameter value.
+- EXTEST and physical I/O boundary cells are not implemented.
+- The bridge's CDC behavior is functionally tested but has not undergone
+  physical CDC signoff.
+- Reset deassertion synchronization and implementation-specific bundled-data
+  timing constraints remain physical-integration requirements.
+- These simulations do not establish physical boundary-scan capability or
+  silicon defect coverage.
+
+See [JTAG architecture and verification](docs/jtag.md) for protocol details,
+register access, reset behavior, and test coverage.
 ## Build and run
 
 Requirements:
@@ -77,6 +117,8 @@ The synthesis script defaults to the locally built Yosys executable and UHDM plu
 Run the controller-level RTL regression with `make -C sim test`.
 
 Run the integrated top-level RTL regression with `make -C sim integration-test`.
+
+Run the JTAG TAP, bridge, and end-to-end MBIST regression with `make -C sim jtag-test`.
 
 Run generic synthesis and synthesized-controller functional validation with `make -C sim gate-level-test`.
 
@@ -177,7 +219,9 @@ These stages describe project progress, not claims of silicon signoff. The SKY13
 ## Repository layout
 
 - `rtl/mbist/` — MBIST controller, SRAM model, and integration wrapper.
+- `rtl/jtag/` — JTAG TAP controller and MBIST register bridge.
 - `tb/mbist/` — RTL self-checking SystemVerilog testbenches.
+- `tb/jtag/` — JTAG TAP, bridge, and end-to-end integration testbenches.
 - `tb/gate_level/` — Synthesized-controller testbench.
 - `sim/` — Verilator build and regression Makefile.
 - `synth/` — Generic synthesis script and generated-netlist workflow.

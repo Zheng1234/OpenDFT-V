@@ -271,6 +271,7 @@ module mbist_controller #(
 
                             fail_q      <= 1'b1;
                             busy_q      <= 1'b0;
+                            done_q      <= 1'b1;
                             state_q     <= ST_DONE;
 
                             fail_addr_q <= addr_q;
