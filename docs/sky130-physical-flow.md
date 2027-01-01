@@ -186,7 +186,11 @@ Important limitations:
   Power results are therefore not presented as validated measurements.
 - The merged GDS generation step did not complete because the Python
   KLayout module was unavailable.
-- No SDF-annotated simulation has yet been completed.
+- Isolated SDF timing-check experiments have been performed using public
+  SKY130HD cell models and the Xezim simulator. These experiments are not a
+  full SDF-annotated simulation of the routed SKY130HD netlist; complete
+  cell-path delay annotation and timing-aware functional validation remain
+  outstanding.
 - The SRAM is still a behavioral model; no physical SRAM macro was
   integrated into this implementation.
 - No silicon measurement, physical defect injection, ATPG coverage
@@ -194,5 +198,5 @@ Important limitations:
 
 The results should be interpreted as an initial open-source physical
 implementation milestone. Further work is required for timing signoff,
-SDF-based functional validation, memory-macro integration, and eventual
-hardware correlation.
+full routed-netlist SDF annotation and functional validation,
+memory-macro integration, and eventual hardware correlation.

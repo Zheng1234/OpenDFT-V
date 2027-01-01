@@ -171,9 +171,14 @@ The current flow is exploratory rather than production signoff:
 
 ## 7. SDF Timing-Simulation Investigation
 
-The project has progressed beyond generating SDF files to investigating how SDF timing information is interpreted by a simulator and applied to standard-cell models.
+The project has progressed beyond generating SDF files to investigating how
+SDF timing information is interpreted by a simulator and applied to
+standard-cell models.
 
-Experiments have covered isolated standard-cell models, timing paths, and timing checks.
+Separate experiments have covered isolated standard-cell models, timing
+paths, and timing checks. These experiments investigate specific simulator
+and model behaviors; they do not constitute a complete routed-netlist
+simulation.
 
 The work has included:
 
@@ -240,11 +245,16 @@ ALL DFRTP REGRESSION SCENARIOS PASS
 
 ### Annotation scope and interpretation
 
-The experiment successfully exercised SDF timing-check annotation and violation behavior.
+The six passing scenarios demonstrate selected SDF timing-check annotation,
+violation detection, and notifier behavior for the tested DFRTP model.
 
-The combined regression model reported zero signal-delay annotations. The experiment therefore demonstrates timing-check annotation and notifier behavior; it does not demonstrate successful annotation of all cell-path delays.
+The combined regression model reported zero signal-delay annotations.
+Consequently, these results do not demonstrate successful cell-path delay
+annotation or complete timing-delay simulation.
 
-The DFRTP experiment is currently an external experiment under `/tmp/opendft_sdf_models`. It has not yet been integrated into the public OpenDFT-V repository.
+The DFRTP experiment is currently an external experiment under
+`/tmp/opendft_sdf_models`. It has not yet been integrated into the public
+OpenDFT-V repository.
 
 It is also not a full routed-netlist SDF simulation.
 
@@ -258,7 +268,7 @@ It is also not a full routed-netlist SDF simulation.
 | SKY130HD physical implementation | Exploratory flow completed | Standard-cell implementation and timing analysis |
 | SDF generation | Completed for current physical run | Routed implementation timing data |
 | Isolated standard-cell SDF experiments | In progress | Selected cells and timing constructs |
-| DFRTP timing-check regression | Six scenarios passed | Setup, hold, recovery, and removal |
+| External DFRTP timing-check regression | Six scenarios passed | Selected setup, hold, recovery, and removal checks; not integrated into OpenDFT-V |
 | Full routed-netlist SDF simulation | Not yet completed | Future validation milestone |
 | Physical SRAM macro validation | Not yet completed | Future integration |
 | Silicon correlation | Not yet completed | Future hardware validation |
@@ -288,9 +298,11 @@ The next development steps are intended to strengthen the connection between phy
 ### Timing simulation
 
 - Continue validating SDF timing-check annotation using public SKY130HD standard-cell models.
-- Expand isolated cell experiments to additional timing-check and delay constructs.
-- Investigate complete routed-netlist SDF simulation with the generated physical-design artifacts.
+- Integrate selected, verified isolated SDF experiments into the OpenDFT-V repository as reproducible regression tests.
+- Expand isolated cell experiments to additional timing-check and cell-delay constructs.
+- Investigate complete routed-netlist SDF annotation and timing-aware simulation using the generated physical-design artifacts.
 - Quantify annotation coverage and document unsupported or unannotated timing constructs.
+- Compare annotated timing behavior against expected cell-model and extracted-parasitic timing data.
 
 ### DFT validation
 

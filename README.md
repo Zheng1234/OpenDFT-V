@@ -145,28 +145,45 @@ These are single-corner experimental results, not production timing or physical 
 
 See [SKY130HD Physical Implementation and Timing Analysis](docs/sky130-physical-flow.md) for the configuration, commands, results, and limitations.
 
+## SDF timing-simulation investigation
+
+The SKY130HD physical flow generated an SDF file from the routed standard-cell implementation. This provides timing data for subsequent gate-level simulation work; generation alone does not demonstrate that the SDF has been correctly annotated or simulated.
+
+Separate experiments using public SKY130HD standard-cell models and the Xezim simulator have investigated:
+
+- SDF cell and instance matching.
+- Timing-path and timing-check annotation.
+- Setup and hold checks.
+- Recovery and removal checks.
+- Timing violations and notifier behavior.
+
+A focused DFRTP timing-check experiment completed six passing scenarios covering clean and violating recovery, clean and violating removal, setup violation, and hold violation. However, the combined experiment model reported zero signal-delay annotations. These results exercise selected SDF timing-check annotation and notifier behavior. Because the combined experiment model reported zero signal-delay annotations, they do not demonstrate successful cell-path delay annotation.
+
+The DFRTP experiment was conducted outside this repository and is not yet a reproducible OpenDFT-V regression target. These results must also be distinguished from the separate generic synthesized-controller regression described above.
+
+**Full routed-netlist SDF simulation remains incomplete.** In particular, the project has not yet demonstrated complete annotation and timing-aware functional validation of the routed SKY130HD netlist.
+
 ## Planned development stages
 
 1. **RTL functional validation — completed** — MBIST controller, integration tests, and behavioral fault injection.
 2. **Generic synthesized-netlist validation — completed** — functional checks using Yosys and Verilator.
-3. **SKY130HD physical implementation — initial milestone completed** — standard-cell mapping, placement, CTS, detailed routing, and extracted-parasitic timing analysis.
-4. **Technology-mapped and timing-aware validation — next** — validate the SKY130HD mapped netlist and develop SDF-annotated gate-level simulation with timing-sensitive functional checks.
+3. **SKY130HD physical implementation — initial milestone completed** — standard-cell mapping, placement, CTS, detailed routing, SDF generation, and extracted-parasitic timing analysis.
+4. **SDF timing-simulation validation — in progress** — isolated standard-cell timing experiments completed for selected constructs; full routed-netlist SDF annotation and simulation remain outstanding.
 5. **Software and virtual-platform integration — planned** — reusable C++/Python test interfaces and software-driven virtual hardware validation.
 6. **Hardware correlation — planned** — FPGA prototyping and comparison with physical test-access results where available.
 
-These stages describe project progress, not claims of silicon signoff. The SKY130HD results are exploratory single-corner results. SDF simulation, physical SRAM validation, and silicon defect-coverage measurement remain future work.
+These stages describe project progress, not claims of silicon signoff. The SKY130HD results are exploratory single-corner results. Full routed-netlist SDF validation, physical SRAM integration, and silicon defect-coverage measurement remain incomplete.
 
 ## Repository layout
 
 - `rtl/mbist/` — MBIST controller, SRAM model, and integration wrapper.
-- `tb/mbist/` — Self-checking SystemVerilog testbenches.
+- `tb/mbist/` — RTL self-checking SystemVerilog testbenches.
+- `tb/gate_level/` — Synthesized-controller testbench.
 - `sim/` — Verilator build and regression Makefile.
-- `software/` — Planned Python and C++ test clients.
-- `platform/` — Planned virtual-platform integration.
-- `physical/` — Planned physical test-access adapters.
-- `docs/` — Architecture, interface, verification specifications, and physical-flow documentation.
+- `synth/` — Generic synthesis script and generated-netlist workflow.
 - `flow/` — SKY130HD OpenROAD design configuration and timing constraints.
-- `examples/` — Reference examples.
+- `docs/` — Architecture, specifications, demonstrations, validation reports, and project policies.
+- `.github/workflows/` — Automated regression workflow.
 
 ## License
 
